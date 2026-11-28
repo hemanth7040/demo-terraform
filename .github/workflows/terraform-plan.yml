@@ -1,0 +1,42 @@
+name: terraform-plan
+
+on:
+pull_request:
+branches: [main]
+
+permissions:
+id-token: write
+contents: read
+pull-requests: write
+
+jobs:
+plan:
+runs-on: ubuntu-latest
+steps:
+- uses: actions/checkout@v4
+
+- uses: aws-actions/configure-aws-credentials@v4
+with:
+role-to-assume: arn:aws:iam::298660929912:role/github-terraform-plan
+aws-region: ap-south-2
+
+- uses: hashicorp/setup-terraform@v3
+
+- run: terraform init
+- run: terraform fmt -check
+- run: terraform validate
+
+- uses: terraform-linters/setup-tflint@v4
+
+- name: TFLint
+run: |
+tflint --init
+tflint
+
+- name: Checkov security scan
+uses: bridgecrewio/checkov-action@v12
+with:
+directory: .
+soft_fail: false
+
+- run: terraform plan -out=tfplan
