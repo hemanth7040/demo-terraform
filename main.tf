@@ -26,7 +26,7 @@ provider "aws" {
 variable "bucket_name" {
   type        = string
   description = "Globally unique name for the demo bucket (must differ from the state bucket)"
-  default     = "Hemanth-application"
+  default     = "hemanth-application"
 }
 
 resource "aws_s3_bucket" "demo" {
