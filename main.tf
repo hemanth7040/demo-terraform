@@ -1,4 +1,3 @@
-# Hi
 terraform {
   required_version = ">= 1.11"
 
@@ -9,9 +8,10 @@ terraform {
     }
   }
 
-  # Backend values cannot use variables. Replace the bucket name with your state bucket.
+  # The state bucket must already exist (created by the bootstrap folder).
+  # Backend values cannot use variables.
   backend "s3" {
-    bucket       = "demo-terraform-1234"
+    bucket       = "demo-backend-terraform-1234"
     key          = "demo-terraform/terraform.tfstate"
     region       = "ap-south-1"
     encrypt      = true
@@ -25,16 +25,17 @@ provider "aws" {
 
 variable "bucket_name" {
   type        = string
-  description = "Globally unique name for the demo bucket"
-  default     = "demo-terraform-1234"
+  description = "Globally unique name for the demo bucket (must differ from the state bucket)"
+  default     = "Hemanth-application"
 }
 
-# checkov:skip=CKV_AWS_18: access logging not needed for a practice bucket
-# checkov:skip=CKV_AWS_144: cross-region replication not needed for practice
-# checkov:skip=CKV_AWS_145: default SSE is enough for practice, KMS key not required
-# checkov:skip=CKV2_AWS_61: lifecycle rules not needed for practice
-# checkov:skip=CKV2_AWS_62: event notifications not needed for practice
 resource "aws_s3_bucket" "demo" {
+  #checkov:skip=CKV_AWS_18:access logging not needed for a practice bucket
+  #checkov:skip=CKV_AWS_144:cross-region replication not needed for practice
+  #checkov:skip=CKV_AWS_145:default SSE is enough for practice, KMS key not required
+  #checkov:skip=CKV2_AWS_61:lifecycle rules not needed for practice
+  #checkov:skip=CKV2_AWS_62:event notifications not needed for practice
+
   bucket = var.bucket_name
 
   tags = {
