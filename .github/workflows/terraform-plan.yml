@@ -1,17 +1,15 @@
-#HI
 name: terraform-plan
 
+# Runs on pull requests only. Nothing is applied here.
 on:
   pull_request:
-    branches: [main]
-  push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   id-token: write
   contents: read
-  pull-requests: write
+
 
 jobs:
   plan:
@@ -41,6 +39,6 @@ jobs:
         uses: bridgecrewio/checkov-action@v12
         with:
           directory: .
-          soft_fail: true
+          soft_fail: true # set to false in real projects so findings block the merge
 
       - run: terraform plan -out=tfplan
