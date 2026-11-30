@@ -13,7 +13,7 @@ terraform {
   backend "s3" {
     bucket       = "demo-backend-terraform-1234"
     key          = "demo-terraform/terraform.tfstate"
-    region       = "ap-south-1"
+    region       = "ap-south-2"
     encrypt      = true
     use_lockfile = true
   }
