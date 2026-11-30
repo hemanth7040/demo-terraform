@@ -1,0 +1,35 @@
+name: terraform-apply
+
+# Runs after a pull request is merged (a push to main).
+on:
+  push:
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+# Never run two applies at the same time
+concurrency:
+  group: terraform-apply
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    # Approval gate: create an environment named "production" in
+    # GitHub (Settings > Environments) and add required reviewers.
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::298660929912:role/github-terraform-plan
+          aws-region: ap-south-2
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - run: terraform init
+      - run: terraform plan -out=tfplan
+      - run: terraform apply tfplan
