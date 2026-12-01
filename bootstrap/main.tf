@@ -1,107 +1,95 @@
-# Bootstrap: creates the S3 bucket that stores Terraform state for other projects.
-# Run this ONCE, locally, with local state. The main project then points its backend at this bucket.
+
+# Bootstrap: creates Azure Storage Account and Blob Container
+# for Terraform remote state.
+# Run ONCE locally using az login and local Terraform state.
 
 terraform {
   required_version = ">= 1.5"
 
   required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = ">= 5.0"
+    azurerm = {
+      source  = "hashicorp/azurerm"
+      version = "~> 4.0"
     }
   }
 }
 
-provider "aws" {
-  region = "ap-south-2"
+provider "azurerm" {
+  features {}
+
+  resource_provider_registrations = "none"
 }
 
-variable "state_bucket_name" {
-  type        = string
-  description = "Globally unique name for the Terraform state bucket"
-  default     = "demo-backend-terraform-1234"
-}
-
-resource "aws_s3_bucket" "state" {
-  #checkov:skip=CKV_AWS_18:access logging not needed for a practice bucket
-  #checkov:skip=CKV_AWS_144:cross-region replication not needed for practice
-  #checkov:skip=CKV_AWS_145:default SSE is enough for practice, KMS key not required
-  #checkov:skip=CKV2_AWS_61:lifecycle rules not needed for practice
-  #checkov:skip=CKV2_AWS_62:event notifications not needed for practice
-
-  bucket = var.state_bucket_name
+# Resource Group for Terraform state
+resource "azurerm_resource_group" "state" {
+  name     = "rg-terraform-state"
+  location = var.location
 
   tags = {
     Purpose   = "terraform-state"
     ManagedBy = "terraform-bootstrap"
   }
 
-  # Protects the state bucket from accidental deletion.
-  # Remove this line only when you really want to destroy the bucket.
   lifecycle {
     prevent_destroy = true
   }
 }
 
-resource "aws_s3_bucket_versioning" "state" {
-  bucket = aws_s3_bucket.state.id
+# Storage Account for Terraform state
+resource "azurerm_storage_account" "state" {
+  name                     = var.storage_account_name
+  resource_group_name      = azurerm_resource_group.state.name
+  location                 = azurerm_resource_group.state.location
+  account_tier             = "Standard"
+  account_replication_type = "LRS"
 
-  versioning_configuration {
-    status = "Enabled"
+  min_tls_version                 = "TLS1_2"
+  https_traffic_only_enabled      = true
+  allow_nested_items_to_be_public = false
+
+  # Enable blob versioning and soft delete.
+  blob_properties {
+    versioning_enabled = true
+
+    delete_retention_policy {
+      days = 7
+    }
+
+    container_delete_retention_policy {
+      days = 7
+    }
+  }
+
+  tags = {
+    Purpose   = "terraform-state"
+    ManagedBy = "terraform-bootstrap"
+  }
+
+  lifecycle {
+    prevent_destroy = true
   }
 }
 
-resource "aws_s3_bucket_server_side_encryption_configuration" "state" {
-  bucket = aws_s3_bucket.state.id
-
-  rule {
-    apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
-    }
-  }
+# Private Blob Container
+resource "azurerm_storage_container" "state" {
+  name                  = "tfstate"
+  storage_account_id    = azurerm_storage_account.state.id
+  container_access_type = "private"
 }
 
-resource "aws_s3_bucket_public_access_block" "state" {
-  bucket = aws_s3_bucket.state.id
-
-  block_public_acls       = true
-  block_public_policy     = true
-  ignore_public_acls      = true
-  restrict_public_buckets = true
+# Outputs
+output "resource_group_name" {
+  value = azurerm_resource_group.state.name
 }
 
-# Deny any request that does not use HTTPS
-data "aws_iam_policy_document" "state" {
-  statement {
-    sid     = "DenyInsecureTransport"
-    effect  = "Deny"
-    actions = ["s3:*"]
-
-    resources = [
-      aws_s3_bucket.state.arn,
-      "${aws_s3_bucket.state.arn}/*",
-    ]
-
-    principals {
-      type        = "*"
-      identifiers = ["*"]
-    }
-
-    condition {
-      test     = "Bool"
-      variable = "aws:SecureTransport"
-      values   = ["false"]
-    }
-  }
+output "storage_account_name" {
+  value = azurerm_storage_account.state.name
 }
 
-resource "aws_s3_bucket_policy" "state" {
-  bucket = aws_s3_bucket.state.id
-  policy = data.aws_iam_policy_document.state.json
-
-  depends_on = [aws_s3_bucket_public_access_block.state]
+output "container_name" {
+  value = azurerm_storage_container.state.name
 }
 
-output "state_bucket_name" {
-  value = aws_s3_bucket.state.id
+output "storage_account_id" {
+  value = azurerm_storage_account.state.id
 }

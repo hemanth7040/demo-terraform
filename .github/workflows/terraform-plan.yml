@@ -1,6 +1,7 @@
+
 name: terraform-plan
 
-# Runs on pull requests only. Nothing is applied here.
+# Runs on pull requests and manual triggers.
 on:
   pull_request:
     branches: [main]
@@ -10,25 +11,35 @@ permissions:
   id-token: write
   contents: read
 
-
 jobs:
   plan:
     runs-on: ubuntu-latest
+
+    # Azure OIDC authentication for Terraform.
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: arn:aws:iam::298660929912:role/github-terraform-plan
-          aws-region: ap-south-2
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
 
-      - uses: hashicorp/setup-terraform@v3
+      - name: Terraform Init
+        run: terraform init
 
-      - run: terraform init
-      - run: terraform fmt -check
-      - run: terraform validate
+      - name: Terraform Format
+        run: terraform fmt -check
 
-      - uses: terraform-linters/setup-tflint@v4
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v4
 
       - name: TFLint
         run: |
@@ -39,6 +50,7 @@ jobs:
         uses: bridgecrewio/checkov-action@v12
         with:
           directory: .
-          soft_fail: true # set to false in real projects so findings block the merge
+          soft_fail: true
 
-      - run: terraform plan -out=tfplan
+      - name: Terraform Plan
+        run: terraform plan -out=tfplan

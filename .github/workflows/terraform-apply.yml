@@ -1,6 +1,7 @@
+
 name: terraform-apply
 
-# Runs after a pull request is merged (a push to main).
+# Runs after a pull request is merged into main.
 on:
   push:
     branches: [main]
@@ -9,7 +10,7 @@ permissions:
   id-token: write
   contents: read
 
-# Never run two applies at the same time
+# Never run two applies at the same time.
 concurrency:
   group: terraform-apply
   cancel-in-progress: false
@@ -17,19 +18,32 @@ concurrency:
 jobs:
   apply:
     runs-on: ubuntu-latest
-    # Approval gate: create an environment named "production" in
-    # GitHub (Settings > Environments) and add required reviewers.
+
+    # Requires approval from the GitHub production environment.
     environment: production
+
+    # Terraform AzureRM provider OIDC configuration.
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: arn:aws:iam::298660929912:role/github-terraform-plan
-          aws-region: ap-south-2
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
 
-      - uses: hashicorp/setup-terraform@v3
+      - name: Terraform Init
+        run: terraform init
 
-      - run: terraform init
-      - run: terraform plan -out=tfplan
-      - run: terraform apply tfplan
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Plan
+        run: terraform plan -out=tfplan
+
+      - name: Terraform Apply
+        run: terraform apply -auto-approve tfplan
