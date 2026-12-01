@@ -16,14 +16,7 @@ terraform {
     container_name       = "tfstate"
     key                  = "demo-terraform/terraform.tfstate"
 
-    # GitHub Actions OIDC authentication
-    use_oidc         = true
     use_azuread_auth = true
-    use_cli          = false
-
-    tenant_id       = "9f122c03-d548-4dba-b627-df017ff29650"
-    client_id       = "20119083-f08d-4854-899c-3ddcdc8cbb85"
-    subscription_id = "d53f30ad-dce4-4346-a05f-741be2709900"
   }
 }
 
