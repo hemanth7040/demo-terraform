@@ -1,77 +1,112 @@
+
 terraform {
   required_version = ">= 1.11"
 
   required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = ">= 5.0"
+    azurerm = {
+      source  = "hashicorp/azurerm"
+      version = "~> 4.0"
     }
   }
 
-  # The state bucket must already exist (created by the bootstrap folder).
-  # Backend values cannot use variables.
-  backend "s3" {
-    bucket       = "demo-backend-terraform-1234"
-    key          = "demo-terraform/terraform.tfstate"
-    region       = "ap-south-2"
-    encrypt      = true
-    use_lockfile = true
+  # Azure Blob Storage remote backend
+  backend "azurerm" {
+    resource_group_name  = "rg-terraform-state"
+    storage_account_name = "demotfstate123456"
+    container_name       = "tfstate"
+    key                  = "demo-terraform/terraform.tfstate"
+
+    use_azuread_auth = true
   }
 }
 
-provider "aws" {
-  region = "ap-south-2"
+# Azure provider
+provider "azurerm" {
+  features {}
+
+  # Prevent registration attempts for unrelated resource providers.
+  resource_provider_registrations = "none"
 }
 
-variable "bucket_name" {
+# Variables
+variable "location" {
   type        = string
-  description = "Globally unique name for the demo bucket (must differ from the state bucket)"
-  default     = "hemanth-application"
+  description = "Azure region for the demo resources"
+  default     = "Central India"
 }
 
-resource "aws_s3_bucket" "demo" {
-  #checkov:skip=CKV_AWS_18:access logging not needed for a practice bucket
-  #checkov:skip=CKV_AWS_144:cross-region replication not needed for practice
-  #checkov:skip=CKV_AWS_145:default SSE is enough for practice, KMS key not required
-  #checkov:skip=CKV2_AWS_61:lifecycle rules not needed for practice
-  #checkov:skip=CKV2_AWS_62:event notifications not needed for practice
+variable "storage_account_name" {
+  type        = string
+  description = "Globally unique name for the demo Storage Account"
+  default     = "hemanthappstorage123"
+}
 
-  bucket = var.bucket_name
+variable "container_name" {
+  type        = string
+  description = "Name of the demo Blob Container"
+  default     = "application-data"
+}
+
+# Resource Group
+resource "azurerm_resource_group" "demo" {
+  name     = "rg-demo-application"
+  location = var.location
 
   tags = {
     Environment = "dev"
     ManagedBy   = "terraform"
-    Branch      = "test-cahange branch"
+    Branch      = "test-change-production-branch"
+    Location    = "hyderabad"
   }
 }
 
-resource "aws_s3_bucket_versioning" "demo" {
-  bucket = aws_s3_bucket.demo.id
+# Azure Storage Account
+resource "azurerm_storage_account" "demo" {
+  name                     = var.storage_account_name
+  resource_group_name      = azurerm_resource_group.demo.name
+  location                 = azurerm_resource_group.demo.location
+  account_tier             = "Standard"
+  account_replication_type = "LRS"
 
-  versioning_configuration {
-    status = "Enabled"
-  }
-}
+  min_tls_version                 = "TLS1_2"
+  https_traffic_only_enabled      = true
+  allow_nested_items_to_be_public = false
 
-resource "aws_s3_bucket_server_side_encryption_configuration" "demo" {
-  bucket = aws_s3_bucket.demo.id
+  blob_properties {
+    versioning_enabled = true
 
-  rule {
-    apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
+    delete_retention_policy {
+      days = 7
+    }
+
+    container_delete_retention_policy {
+      days = 7
     }
   }
+
+  tags = {
+    Environment = "dev"
+    ManagedBy   = "terraform"
+    Branch      = "test-change-production-branch"
+  }
 }
 
-resource "aws_s3_bucket_public_access_block" "demo" {
-  bucket = aws_s3_bucket.demo.id
-
-  block_public_acls       = true
-  block_public_policy     = true
-  ignore_public_acls      = true
-  restrict_public_buckets = true
+# Private Blob Container
+resource "azurerm_storage_container" "demo" {
+  name                  = var.container_name
+  storage_account_id    = azurerm_storage_account.demo.id
+  container_access_type = "private"
 }
 
-output "bucket_arn" {
-  value = aws_s3_bucket.demo.arn
+# Outputs
+output "storage_account_name" {
+  value = azurerm_storage_account.demo.name
+}
+
+output "container_name" {
+  value = azurerm_storage_container.demo.name
+}
+
+output "storage_account_id" {
+  value = azurerm_storage_account.demo.id
 }
