@@ -53,6 +53,7 @@ resource "azurerm_resource_group" "demo" {
     Environment = "dev"
     ManagedBy   = "terraform"
     Branch      = "test-change-production-branch"
+    Location    = "hyderabad"
   }
 }
 
